@@ -1,14 +1,26 @@
 # Nexora
 
-A responsive React + TypeScript job discovery and recruiting workspace. Sample roles and employers are included so the public experience is populated immediately.
+A responsive React and TypeScript job-discovery frontend with sample employers and roles.
+
+## Features
+
+- Search, filter, and sort sample job listings.
+- View job and sample company details.
+- Save roles in the current browser.
+- Create recruiter role previews stored only in the current browser.
+- Responsive layouts and client-side routes.
+
+This is a frontend-only demo. Account registration, sign-in, application submission, resume upload, and publishing listings to other users require a backend and are not enabled. The site does not collect credentials or submit applications.
 
 ## Run locally
 
-1. Install Node.js 20+.
-2. Run `npm install`, then `npm run dev`.
-3. For real authentication and persistence, create a Supabase project and run `supabase/schema.sql` in its SQL editor. This creates the tables, signup trigger, seed roles, storage bucket, grants, and RLS policies. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Never use a service-role or secret key in this browser app; the Vite config rejects those key types.
-4. Run `npm run build` to create `dist/` for deployment.
+1. Install Node.js 20 or newer.
+2. Run `npm install`.
+3. Run `npm run dev`.
+4. Run `npm run build` to generate the production files in `dist/`.
 
-The SQL schema is safe to re-run and enables RLS for candidates, recruiters, and admins. If you already ran the earlier version of this project's schema, apply `supabase/migrations/20261220144000_portal_integration.sql` after it to add stable demo-job IDs, recruiter signup provisioning, demo data, storage cleanup policy, and grants. Sample listings remain available as a local preview if Supabase is not configured.
+No environment variables are required. `.env.local` is ignored by Git.
 
-To verify a live setup, register a candidate and a recruiter in the app (confirm the email if Supabase requires it), then test bookmarking, PDF application submission, recruiter job publishing, and sign-out/sign-in. The resume bucket is private. The app's publishable key can be exposed in the browser; database access is protected by RLS.
+## Deploy to Vercel
+
+Import the repository into Vercel. Use `npm run build` as the build command and `dist` as the output directory. The included `vercel.json` sends client-side routes to the Vite app entry point so direct navigation and refreshes work.
