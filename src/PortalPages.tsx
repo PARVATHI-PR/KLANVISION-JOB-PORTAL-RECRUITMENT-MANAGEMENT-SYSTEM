@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import { DemoAuthError, dashboardPath, useDemoAuth, type AccountRole } from './auth';
 import type { Job } from './data';
 import { jobs as sampleJobs } from './data';
 import {
@@ -17,11 +18,14 @@ import {
 
 function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user } = useDemoAuth();
+  const navigate = useNavigate();
+  const logout = () => navigate('/logout');
   return <header className="topbar"><div className="nav-wrap">
     <Link to="/" className="brand"><span className="brand-mark">N</span><span>NEXORA</span></Link>
     <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}>{menuOpen ? <X/> : <Menu/>}</button>
     <nav className={menuOpen ? 'nav-links show' : 'nav-links'}><Link to="/">Home</Link><Link to="/jobs">Find Jobs</Link><Link to="/companies">Companies</Link></nav>
-    <div className="nav-actions"><Link className="login-link" to="/login">Log in</Link><Link className="button button-primary button-small" to="/register">Get started</Link></div>
+    <div className="nav-actions">{user ? <><Link className="login-link" to={dashboardPath(user.role)}>Workspace</Link><button className="button button-outline button-small" onClick={logout}>Log out</button></> : <><Link className="login-link" to="/login">Log in</Link><Link className="button button-primary button-small" to="/register">Get started</Link></>}</div>
   </div></header>;
 }
 
@@ -36,6 +40,23 @@ function SiteFooter() {
 
 function PageFrame({ children }: { children: ReactNode }) {
   return <><SiteHeader/>{children}<SiteFooter/></>;
+}
+
+export function LogoutPage() {
+  const { signOut } = useDemoAuth();
+  const navigate = useNavigate();
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    try {
+      signOut();
+      navigate('/', { replace: true });
+    } catch {
+      setError('Could not log out. Please try again.');
+    }
+  }, [navigate, signOut]);
+
+  return <PageFrame><main className="empty-state" role={error ? 'alert' : 'status'}>{error || 'Signing out…'}</main></PageFrame>;
 }
 
 function Logo({ job }: { job: Pick<Job, 'logo' | 'color'> }) {
@@ -56,12 +77,88 @@ function jobPath(job: Job): string {
 }
 
 export function AuthPage({ register = false }: { register?: boolean }) {
+  const { user, signIn, signUp, storageUnavailable } = useDemoAuth();
+  const navigate = useNavigate();
+  const [role, setRole] = useState<AccountRole>('candidate');
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [confirmVisible, setConfirmVisible] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  if (user) return <Navigate to={dashboardPath(user.role)} replace/>;
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError('');
+    const values = new FormData(event.currentTarget);
+    const fullName = String(values.get('fullName') ?? '').trim();
+    const email = String(values.get('email') ?? '').trim();
+    const password = String(values.get('password') ?? '');
+    const confirmation = String(values.get('confirmation') ?? '');
+
+    if (register && !fullName) {
+      setError('Enter your full name.');
+      return;
+    }
+    if (register && password !== confirmation) {
+      setError('The passwords do not match.');
+      return;
+    }
+    if (register && password.length < 8) {
+      setError('Use a password with at least 8 characters.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (register) await signUp(fullName, email, password, role);
+      else await signIn(email, password, role);
+      navigate(dashboardPath(role), { replace: true });
+    } catch (reason) {
+      if (reason instanceof DemoAuthError) {
+        switch (reason.code) {
+          case 'invalid-input':
+            setError('Check the required fields and try again.');
+            break;
+          case 'invalid-credentials':
+            setError('Email, password, or account type is incorrect.');
+            break;
+          case 'duplicate-email':
+            setError('An account with this email already exists. Sign in instead.');
+            break;
+          case 'storage':
+            setError('Local demo storage is unavailable. Check your browser settings and try again.');
+            break;
+          case 'unsupported':
+            setError('This browser cannot run local demo authentication. Try a current browser on localhost or HTTPS.');
+            break;
+        }
+      } else {
+        setError('We could not complete that request. Please try again.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return <PageFrame><main className="auth-layout"><section className="auth-form-side">
     <div className="auth-top"><Link to="/" className="brand"><span className="brand-mark">N</span><span>NEXORA</span></Link><Link to="/" className="back-link">Back to site</Link></div>
     <div className="auth-content"><span className="overline">{register ? 'GET STARTED' : 'WELCOME BACK'}</span>
       <h1>{register ? 'Find your next chapter.' : 'Good to see you again.'}</h1>
-      <p className="auth-intro">{register ? 'Create your account and discover work that moves you forward.' : 'Sign in to pick up your search right where you left it.'}</p>
-      <div className="empty-state" role="status"><h3>Accounts are unavailable in this frontend demo.</h3><p>No credentials were collected and no account was created. Sign-in and registration need a secure backend.</p><Link className="button button-primary" to="/jobs">Browse open roles</Link></div>
+      <p className="auth-intro">{register ? 'Create a local demo account to explore the candidate or recruiter workspace.' : 'Sign in to continue to your local demo workspace.'}</p>
+      <div className="role-toggle" role="group" aria-label="Account type">
+        <button type="button" className={role === 'candidate' ? 'active' : ''} aria-pressed={role === 'candidate'} onClick={() => setRole('candidate')}>Candidate</button>
+        <button type="button" className={role === 'recruiter' ? 'active' : ''} aria-pressed={role === 'recruiter'} onClick={() => setRole('recruiter')}>Recruiter</button>
+      </div>
+      <form className="auth-fields" onSubmit={submit}>
+        {register && <label>Full name<input name="fullName" type="text" autoComplete="name" required maxLength={100} placeholder="Your full name"/></label>}
+        <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254} placeholder="you@example.com"/></label>
+        <label>Password<div className="password-input"><input name="password" type={passwordVisible ? 'text' : 'password'} autoComplete={register ? 'new-password' : 'current-password'} required minLength={register ? 8 : undefined} aria-label="Password" placeholder={register ? 'At least 8 characters' : 'Enter your password'}/><button type="button" aria-label={passwordVisible ? 'Hide password' : 'Show password'} onClick={() => setPasswordVisible(!passwordVisible)}>{passwordVisible ? 'Hide' : 'Show'}</button></div></label>
+        {register && <label>Confirm password<div className="password-input"><input name="confirmation" type={confirmVisible ? 'text' : 'password'} autoComplete="new-password" required minLength={8} aria-label="Confirm password" placeholder="Re-enter your password"/><button type="button" aria-label={confirmVisible ? 'Hide confirmation password' : 'Show confirmation password'} onClick={() => setConfirmVisible(!confirmVisible)}>{confirmVisible ? 'Hide' : 'Show'}</button></div></label>}
+        {(error || storageUnavailable) && <div className="form-error" role="alert">{error || 'Local demo storage is unavailable. Check your browser settings and try again.'}</div>}
+        <button className="button button-primary auth-submit" type="submit" disabled={submitting}>{submitting ? (register ? 'Creating account…' : 'Signing in…') : (register ? 'Create account' : 'Sign in')}</button>
+      </form>
+      <p className="auth-terms">Demo only. Account details stay in this browser; this is not secure authentication. Do not use a real password or sensitive information.</p>
       <div className="auth-switch">{register ? 'Already have an account?' : 'New to Nexora?'} <Link to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link></div>
     </div></section><section className="auth-art"><div className="auth-grid"/><div className="auth-art-content"><div className="art-badge">YOUR NEXT CHAPTER</div><h2>Make room for what’s next.</h2><p>Thoughtful teams are looking for people like you. Make the next move with confidence.</p>
       <div className="auth-preview"><div className="preview-head"><Logo job={sampleJobs[0]}/><span className="match-pill">98% match</span></div><b>Senior Product Designer</b><small>Linear Labs <span>·</span> San Francisco, CA</small><div className="preview-progress"><span/><span/><span/><i/></div><div className="preview-foot">Sample role preview</div></div>

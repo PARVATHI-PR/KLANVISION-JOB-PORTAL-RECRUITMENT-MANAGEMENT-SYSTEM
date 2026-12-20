@@ -21,6 +21,7 @@ All job and company directory content is sample data bundled with the applicatio
 - Sort listings by newest or listed salary.
 - Open job details and browse searchable sample company profiles.
 - Save roles and review them in the workspace on the same browser.
+- Register and sign in to a local demo account as a candidate or recruiter.
 - Use responsive navigation and layouts on mobile and desktop.
 
 ### Recruiter preview
@@ -30,9 +31,13 @@ All job and company directory content is sample data bundled with the applicatio
 - Review local previews and open their details.
 - Previews are not published, sent to candidates, or visible on other devices.
 
+### Local demo authentication
+
+Registration requires a name, valid email, password of at least 8 characters, password confirmation, and an account type. A new account is signed in immediately. Demo accounts are stored in the browser's `localStorage`; a salted password hash is stored instead of the password. Sessions persist across refreshes, and the selected role routes to the candidate or recruiter workspace. These client-side controls are for demonstration only and are not secure authentication. Do not use a real password or sensitive information.
+
 ### Demo limitations
 
-Registration and sign-in do not create accounts. Applying for a role, uploading a resume, and tracking applications are not enabled. The application does not collect credentials, submit applications, or connect to a database.
+Job and company listings are sample data. Applying for a role, uploading a resume, and tracking applications are not enabled. Accounts and recruiter previews are local to the current browser and are not connected to a database or shared with other users.
 
 ## Technology Stack
 
@@ -54,13 +59,14 @@ Registration and sign-in do not create accounts. Applying for a role, uploading 
 2. Search, filter, and sort the listings.
 3. Open a role or company profile to view more details.
 4. Save roles to review later in **My workspace**. Saved roles remain in the current browser.
-5. Registration, sign-in, and applications show an explanation that these backend-dependent features are unavailable in this demo.
+5. Register or sign in with a local demo account to open the candidate workspace. Application submission is not enabled.
 
 ### Recruiter
 
-1. Open **Preview a job post** or the recruiter workspace.
-2. Enter role information and save the preview.
-3. Review the saved preview in the recruiter workspace or role listings on the same browser.
+1. Register or sign in with the **Recruiter** account type.
+2. Open **Preview a job post** or the recruiter workspace.
+3. Enter role information and save the preview.
+4. Review the saved preview in the recruiter workspace or role listings on the same browser.
 
 Recruiter previews are local drafts for demonstration only. They are not published to a shared job board.
 
@@ -78,6 +84,7 @@ Recruiter previews are local drafts for demonstration only. They are not publish
 ├── vite.config.ts         # Vite and React plugin configuration
 └── src/
     ├── App.tsx            # Home page and route definitions
+    ├── auth.tsx           # Local demo accounts, sessions, and role state
     ├── PortalPages.tsx    # Job, company, account, workspace, and recruiter pages
     ├── data.ts            # Bundled sample jobs and companies
     ├── portalData.ts      # Listing helpers and browser-local storage
